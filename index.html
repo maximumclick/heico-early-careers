@@ -336,7 +336,7 @@ function companyBlock(x,loc,head){
     var p0=document.createElement('p');var b=document.createElement('strong');b.textContent=c[0];p0.appendChild(b);d.appendChild(p0);
   }
   var p1=document.createElement('p');p1.textContent=siteText(x,loc);d.appendChild(p1);
-  var p2=document.createElement('p');p2.textContent='Type of work: '+K[x.k].name+'. '+K[x.k].blurb;d.appendChild(p2);
+  var p2=document.createElement('p');p2.textContent=K[x.k].blurb;d.appendChild(p2);
   if(/^https?:\/\//.test(c[3])){var p3=document.createElement('p');var a=document.createElement('a');a.href=c[3];a.target='_blank';a.rel='noopener noreferrer';a.textContent='Learn More About '+c[0];p3.appendChild(a);d.appendChild(p3);}
   return d;
 }

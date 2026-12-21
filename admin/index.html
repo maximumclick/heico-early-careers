@@ -59,7 +59,7 @@ dialog::backdrop{background:rgba(14,18,53,.6)}
  <section id="app" hidden>
   <h1>Student Submissions</h1>
   <div class="tools">
-   <input type="search" id="q" placeholder="Search by name, email, subsidiary or search query" aria-label="Search submissions">
+   <input type="search" id="q" placeholder="Search by name, email, match or search query" aria-label="Search submissions">
    <button class="alt" id="csv">Export CSV</button>
    <span class="count" id="count"></span>
   </div>
@@ -85,13 +85,13 @@ $('out').onclick=async function(){await sb.auth.signOut();rows=[];$('list').text
 async function load(){
  var r=await sb.from('submissions').select('*').order('created_at',{ascending:false});
  if(r.error){$('amsg').textContent='Could not load entries: '+r.error.message;return}
- rows=(r.data||[]).map(function(x){return {id:x.id,createdAt:x.created_at,name:x.name,email:x.email,phone:x.phone,linkedin:x.linkedin,query:x.query,answers:x.answers||[],match:x.match_name,alsoMatch:x.also_match,resumePath:x.resume_path,resumeName:x.resume_name}});
+ rows=(r.data||[]).map(function(x){return {id:x.id,createdAt:x.created_at,name:x.name,email:x.email,phone:x.phone,linkedin:x.linkedin,query:x.query,answers:x.answers||[],match:x.match_name,alsoMatch:x.also_match,resumePath:x.resume_path,resumeName:x.resume_name,edu:x.education_level,job:x.job_type,loc:x.location_preference,companies:x.match_companies||[]}});
  render()}
 function field(p,k,v,link){var d=el('div');d.appendChild(el('span','k',k));
  if(link&&v){var a=el('a','v',v);a.href=link;if(/^https:/.test(link)){a.target='_blank';a.rel='noopener noreferrer'}d.appendChild(a)}else d.appendChild(el('span','v',v||'Not provided'));p.appendChild(d)}
 function render(){
  var term=$('q').value.trim().toLowerCase(),list=$('list');list.textContent='';
- var shown=rows.filter(function(r){return !term||[r.name,r.email,r.match,r.alsoMatch,r.query].join(' ').toLowerCase().indexOf(term)>-1});
+ var shown=rows.filter(function(r){return !term||[r.name,r.email,r.match,r.alsoMatch,r.query,r.edu,r.job,r.loc].join(' ').toLowerCase().indexOf(term)>-1});
  $('count').textContent=shown.length+' of '+rows.length+' entries';
  if(!rows.length){list.appendChild(el('p',null,'No submissions yet. They appear here as students complete the questionnaire.'));return}
  shown.forEach(function(r){
@@ -100,12 +100,14 @@ function render(){
   var g=el('div','grid');
   field(g,'Email',r.email,'mailto:'+r.email);field(g,'Phone',r.phone,'tel:'+String(r.phone).replace(/[^\d+]/g,''));
   field(g,'LinkedIn',r.linkedin,/^https:\/\//.test(r.linkedin||'')?r.linkedin:'');
+  field(g,'Education',r.edu);field(g,'Looking For',r.job);field(g,'Location Preference',r.loc);
   field(g,'Submitted',new Date(r.createdAt).toLocaleString());
   if(r.resumePath){var d=el('div');d.appendChild(el('span','k','Resume'));var rb=el('button','alt',r.resumeName||'Open Resume');rb.type='button';
    rb.onclick=async function(){var s=await sb.storage.from('resumes').createSignedUrl(r.resumePath,60);if(s.error){$('amsg').textContent='Could not open the resume: '+s.error.message;return}window.open(s.data.signedUrl,'_blank','noopener')};
    d.appendChild(rb);g.appendChild(d)}else field(g,'Resume','');
   c.appendChild(g);
   var dt=el('details');dt.appendChild(el('summary',null,'Search Query and Questionnaire Answers'));
+  if(r.companies&&r.companies.length)dt.appendChild(el('p',null,'Companies in match ('+r.companies.length+'): '+r.companies.join(', ')));
   dt.appendChild(el('p',null,r.query?('Search query: '+r.query):'Search query: None entered'));
   var u=el('ul');(r.answers||[]).forEach(function(a){u.appendChild(el('li',null,a.question+' '+a.answer))});dt.appendChild(u);c.appendChild(dt);
   var a=el('div','acts'),b=el('button','del','Delete');b.type='button';b.onclick=function(){pending=r;$('dtext').textContent='Delete the entry for '+r.name+' ('+r.email+')? The resume is deleted too. This cannot be undone.';$('dlg').showModal()};
@@ -118,8 +120,8 @@ $('dyes').onclick=async function(){var r=pending;$('dlg').close();if(!r)return;
  if(d.error||!d.data||!d.data.length){$('amsg').textContent='Could not delete the entry.';return}
  rows=rows.filter(function(x){return x.id!==r.id});$('amsg').textContent='Deleted the entry for '+r.name+'.';render()};
 function cell(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
-$('csv').onclick=function(){var h=['Name','Email','Phone','LinkedIn','Match','Also Match','Search Query','Submitted'];
- var out=[h.map(cell).join(',')].concat(rows.map(function(r){return [r.name,r.email,r.phone,r.linkedin,r.match,r.alsoMatch,r.query,r.createdAt].map(cell).join(',')}));
+$('csv').onclick=function(){var h=['Name','Email','Phone','LinkedIn','Education','Looking For','Location Preference','Match','Also Match','Companies in Match','Search Query','Submitted'];
+ var out=[h.map(cell).join(',')].concat(rows.map(function(r){return [r.name,r.email,r.phone,r.linkedin,r.edu,r.job,r.loc,r.match,r.alsoMatch,(r.companies||[]).join('; '),r.query,r.createdAt].map(cell).join(',')}));
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out.join('\r\n')],{type:'text/csv'}));a.download='heico-early-careers.csv';a.click()};
 if(sb)sb.auth.getSession().then(function(r){if(r.data&&r.data.session){showApp();load()}});
 </script>

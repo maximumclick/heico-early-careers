@@ -255,7 +255,7 @@ footer{padding:2rem 0;font-size:.95rem;color:var(--muted);border-top:1px solid v
 <script>
 (function(){
 var CO=window.HEICO_COMPANIES||[];
-var lastMatch={top:"",also:"",companies:[]};
+var lastMatch={top:"",also:""};
 var K={
  E:{name:"Electronic Technologies",group:"HEICO Electronic Technologies Group",blurb:"Designs and makes electronic, electro-optical, microwave and power products for aerospace, defense, space and medical customers.",t:["elec","eng","sw","design","test","space","med","mil","desk","small"]},
  R:{name:"Aircraft Repair and Overhaul",group:"HEICO Repair Group and Wencor Group repair companies",blurb:"Repairs and overhauls aircraft components, avionics and structures so aircraft can keep flying.",t:["repair","test","hands","comm","eng","small"]},
@@ -302,44 +302,53 @@ qs.appendChild(more);
 var form=document.getElementById('quiz'),err=document.getElementById('err'),out=document.getElementById('result'),go=document.getElementById('go');
 var OPEN='https://myjobs.adp.com/heico/cx?__tx_annotation=false&c=1215401&d=ExternalCareerSite&sor=adprm';
 function labelFor(k,v){var q=Q.filter(function(z){return z.k===k})[0];return q.o.filter(function(o){return o[1]===v})[0][0]}
-function inLoc(c,loc){return loc==='fl'?c[3]==='fl':loc==='us'?(c[3]==='fl'||c[3]==='us'):true}
 function rank(tags){
   return KO.map(function(k,i){return {k:k,i:i,sc:tags.filter(function(t){return K[k].t.indexOf(t)>-1}).length}})
    .sort(function(a,b){return b.sc-a.sc||a.i-b.i});
 }
-function pick(tags,loc){
-  var r=rank(tags),res=[];
-  r.forEach(function(x){
-    var list=CO.filter(function(c){return c[1]===x.k&&inLoc(c,loc)});
-    if(list.length)res.push({k:x.k,list:list,best:x.k===r[0].k});
-  });
-  return res;
+function sitesIn(c,loc){return c[2].filter(function(s){return loc==='fl'?s[1]==='fl':loc==='us'?(s[1]==='fl'||s[1]==='us'):true})}
+function hash(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return Math.abs(h)}
+function pick(tags,loc,seed){
+  var score={};rank(tags).forEach(function(x){score[x.k]=x.sc});
+  var list=CO.map(function(c){
+    var ks=c[1].split(''),best=-1,bk=ks[0];
+    ks.forEach(function(k){if(score[k]>best){best=score[k];bk=k}});
+    return {c:c,k:bk,sc:best,h:hash(c[0]+seed),sites:sitesIn(c,loc)};
+  }).filter(function(x){return x.sites.length});
+  list.sort(function(a,b){return b.sc-a.sc||a.h-b.h});
+  if(!list.length)return [];
+  var top=list[0];
+  var also=list.filter(function(x){return x!==top&&x.k!==top.k})[0]||list.filter(function(x){return x!==top})[0]||null;
+  return also?[top,also]:[top];
 }
-function companyList(list,loc){
-  var d=document.createElement('details');if(list.length<=8)d.open=true;
-  var sm=document.createElement('summary');sm.textContent='Companies That Fit Your Location ('+list.length+')';d.appendChild(sm);
-  var ul=document.createElement('ul');
-  list.slice().sort(function(a,b){return (b[3]==='fl')-(a[3]==='fl')||a[0].localeCompare(b[0])}).forEach(function(c){
-    var li=document.createElement('li');var b=document.createElement('strong');b.textContent=c[0];li.appendChild(b);li.appendChild(document.createTextNode(' in '+c[2]));ul.appendChild(li)});
-  d.appendChild(ul);return d;
+function siteText(x,loc){
+  var t=x.sites.map(function(s){return s[0]});
+  var shown=t.slice(0,3).join('; ');
+  return (loc==='any'?'Locations: ':'Locations that fit your choice: ')+shown+(t.length>3?' and '+(t.length-3)+' more':'');
+}
+function companyBlock(x,loc,head){
+  var c=x.c,d=document.createElement('div');
+  if(head){
+    var g=document.createElement('p');g.className='grp';g.textContent='Your Best Match';d.appendChild(g);
+    var h=document.createElement('h3');h.textContent=c[0];d.appendChild(h);
+  }else{
+    var t=document.createElement('p');t.textContent='Also Worth a Look';t.style.fontFamily='var(--head)';t.style.fontSize='1.3rem';d.appendChild(t);
+    var p0=document.createElement('p');var b=document.createElement('strong');b.textContent=c[0];p0.appendChild(b);d.appendChild(p0);
+  }
+  var p1=document.createElement('p');p1.textContent=siteText(x,loc);d.appendChild(p1);
+  var p2=document.createElement('p');p2.textContent='Type of work: '+K[x.k].name+'. '+K[x.k].blurb;d.appendChild(p2);
+  if(/^https?:\/\//.test(c[3])){var p3=document.createElement('p');var a=document.createElement('a');a.href=c[3];a.target='_blank';a.rel='noopener noreferrer';a.textContent='Learn More About '+c[0];p3.appendChild(a);d.appendChild(p3);}
+  return d;
 }
 function show(res,loc){
   var top=res[0],also=res[1];
-  lastMatch={top:K[top.k].name,also:also?K[also.k].name:'',companies:top.list.map(function(c){return c[0]})};
+  lastMatch={top:top.c[0],also:also?also.c[0]:''};
   out.textContent='';
   var m=document.createElement('div');m.className='match';
-  var g=document.createElement('p');g.className='grp';g.textContent=K[top.k].group;m.appendChild(g);
-  var h=document.createElement('h3');h.textContent=K[top.k].name;m.appendChild(h);
-  var p=document.createElement('p');p.textContent=K[top.k].blurb+(top.best?' It lines up with the interests you chose.':' It is the closest fit to your answers that has companies in the location you chose.');m.appendChild(p);
-  m.appendChild(companyList(top.list,loc));
-  if(also){
-    var a=document.createElement('div');a.className='also';
-    var t=document.createElement('p');t.textContent='Also Worth a Look';t.style.fontFamily='var(--head)';t.style.fontSize='1.3rem';a.appendChild(t);
-    var s=document.createElement('p');var b=document.createElement('strong');b.textContent=K[also.k].name;s.appendChild(b);s.appendChild(document.createTextNode(': '+K[also.k].blurb));a.appendChild(s);
-    a.appendChild(companyList(also.list,loc));m.appendChild(a);
-  }
+  m.appendChild(companyBlock(top,loc,true));
+  if(also){var w=document.createElement('div');w.className='also';w.appendChild(companyBlock(also,loc,false));m.appendChild(w);}
   var n=document.createElement('p');n.className='note';
-  n.textContent='Matched from your answers by type of work and location. This is a starting point, not an application. Check each company’s current openings when you apply.';
+  n.textContent='Matched from your answers by type of work and location. This is a starting point, not an application. Check the company’s current openings when you apply.';
   m.appendChild(n);
   var ol=document.createElement('a');ol.className='btn';ol.href=OPEN;ol.target='_blank';ol.rel='noopener';ol.textContent='Browse Current Openings';m.appendChild(ol);
   var rb=document.createElement('button');rb.type='button';rb.className='btn alt';rb.textContent='Retake the Questionnaire';
@@ -370,8 +379,8 @@ form.addEventListener('submit',async function(e){
   }
   if(!cs.checked){bad('Please check the box to agree to the storage of your details.',cs);return;}
   go.disabled=true;go.textContent='Matching…';
-  var res=pick(tags,a.loc);
-  if(!res.length)res=pick(tags,'any');
+  var seed=JSON.stringify(a),res=pick(tags,a.loc,seed);
+  if(!res.length){res=pick(tags,'any',seed);}
   show(res,a.loc);
   var cfg=window.HEICO_CONFIG||{};
   if(cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY){
@@ -388,7 +397,7 @@ form.addEventListener('submit',async function(e){
       var row={name:nm.value.trim(),email:em.value.trim(),phone:ph.value.trim(),linkedin:li.value.trim()||null,query:free||null,
         answers:Q.map(function(x){return {question:x.q,answer:labelFor(x.k,a[x.k])}}),
         education_level:labelFor('edu',a.edu),job_type:labelFor('job',a.job),location_preference:labelFor('loc',a.loc),
-        match_name:lastMatch.top,also_match:lastMatch.also||null,match_companies:lastMatch.companies,resume_path:rpath,resume_name:rname};
+        match_name:lastMatch.top,also_match:lastMatch.also||null,resume_path:rpath,resume_name:rname};
       var ins=await fetch(cfg.SUPABASE_URL+'/rest/v1/submissions',{method:'POST',headers:Object.assign({'Content-Type':'application/json',Prefer:'return=minimal'},H),body:JSON.stringify(row)});
       if(!ins.ok)throw new Error('save');
       st.textContent='Thank you. The HEICO Early Careers team has received your details.';
